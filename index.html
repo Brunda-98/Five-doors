@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <meta name="description" content="Five Doors — a browser-based mystery escape room. Collect items, combine tools, solve five puzzles, and escape before time runs out." />
+  <meta name="author" content="BrundaSatish" />
+
+  <!-- Open Graph -->
+  <meta property="og:title"       content="Five Doors — Escape Room" />
+  <meta property="og:description" content="A browser-based mystery escape room. Five rooms, five puzzles, one way out." />
+  <meta property="og:type"        content="website" />
+
+  <title>Five Doors — Escape Room</title>
+  <link rel="stylesheet" href="style.css?v=4" />
+</head>
+<body>
+
+<!-- ★ ARIA live regions for screen-reader announcements -->
+  <div id="sr-announce" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+  <div id="sr-status"   class="sr-only" aria-live="polite"    aria-atomic="true"></div>
+
+  <!-- ══════════════════════════════════════
+       TITLE SCREEN
+  ══════════════════════════════════════ -->
+  <div id="screen-title" class="screen active">
+    <div class="title-bg"></div>
+    <div class="title-content">
+      <p class="title-eyebrow">An Interactive Mystery Escape Room</p>
+      <h1 class="game-title">Five Doors</h1>
+      <!-- Decorative door silhouettes -->
+      <div class="title-doors" aria-hidden="true">
+        <span class="title-door-icon">🚪</span>
+        <span class="title-door-icon">🚪</span>
+        <span class="title-door-icon">🚪</span>
+        <span class="title-door-icon">🚪</span>
+        <span class="title-door-icon">🚪</span>
+      </div>
+      <p class="title-sub">
+        Five rooms. Five puzzles. One way out.<br>
+        Collect items, combine tools, and escape before time runs out.
+      </p>
+      <div class="title-actions">
+        <button class="btn btn-primary" id="btn-new-game">New Game</button>
+        <button class="btn btn-ghost"   id="btn-load-game">Load Save</button>
+        <button class="btn btn-ghost"   id="btn-title-achievements">🏆 Achievements</button>
+      </div>
+      <!-- ★ Phase 11 — save slot preview shown when a save exists -->
+      <div class="title-save-preview" id="title-save-preview" style="display:none">
+        <span class="tsp-icon">💾</span>
+        <span class="tsp-text" id="tsp-text">Saved game found</span>
+        <button class="tsp-del" id="tsp-del" title="Delete save">🗑</button>
+      </div>
+      <p class="title-hint">Navigate · Collect · Combine · Solve · Escape</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       GAME SCREEN
+  ══════════════════════════════════════ -->
+  <!-- Urgency vignette — pulsing red border when time is low. Pointer-events:none. -->
+  <div class="urgency-vignette" id="urgency-vignette"></div>
+
+  <div id="screen-game" class="screen">
+
+    <!-- ── HUD (top bar) ─────────────────── -->
+    <header class="hud">
+      <div class="hud-left">
+        <span class="hud-label">ROOM</span>
+        <span id="hud-room-name" class="hud-value">—</span>
+      </div>
+
+      <div class="hud-center">
+        <!-- Pause banner — visible only when game is paused (body.is-paused) -->
+        <div class="hud-pause-banner" id="hud-pause-banner">⏸ PAUSED</div>
+        <div class="timer-wrap">
+          <div class="timer-ring" id="timer-ring">
+            <svg viewBox="0 0 60 60">
+              <circle class="ring-bg"   cx="30" cy="30" r="26"/>
+              <circle class="ring-fill" cx="30" cy="30" r="26" id="timer-ring-fill"/>
+            </svg>
+            <span id="hud-timer" class="timer-text">30:00</span>
+          </div>
+          <span class="timer-status-label" id="timer-status-label">TIME LEFT</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <!-- Puzzle progress dots -->
+        <div class="puzzle-hud-track" id="puzzle-hud-track" title="Puzzle Progress">
+          <span class="puzzle-track-dot" id="ptd-0" title="Room 1 Puzzle"></span>
+          <span class="puzzle-track-dot" id="ptd-1" title="Room 2 Puzzle"></span>
+          <span class="puzzle-track-dot" id="ptd-2" title="Room 3 Puzzle"></span>
+          <span class="puzzle-track-dot" id="ptd-3" title="Room 4 Puzzle"></span>
+        </div>
+        <!-- Map -->
+        <button class="hud-btn" id="btn-map" title="Room Map" aria-label="Open room map">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
+            <line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>
+          </svg>
+        </button>
+        <!-- Journal -->
+        <button class="hud-btn" id="btn-journal" title="Clue Journal" aria-label="Open clue journal">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          <span id="clue-count-badge" class="badge" style="display:none" aria-label="clues found">0</span>
+        </button>
+        <!-- Hints -->
+        <button class="hud-btn" id="btn-hints" title="Hints (penalises score)" aria-label="Open hint system">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <span id="hint-count" class="badge" style="display:none" aria-label="hints used">0</span>
+        </button>
+        <!-- Sound toggle -->
+        <button class="hud-btn" id="btn-sound" title="Toggle Sound" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24" id="sound-icon-svg">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          </svg>
+        </button>
+        <!-- Save (★ Phase 11: auto-save dot indicator added) -->
+        <button class="hud-btn" id="btn-save" title="Save Game">
+          <span class="save-dot" id="save-dot" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
+            <polyline points="7 3 7 8 15 8"/>
+          </svg>
+        </button>
+        <!-- Menu -->
+        <button class="hud-btn" id="btn-menu" title="Menu">
+          <svg viewBox="0 0 24 24">
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="6"  x2="21" y2="6"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ── MAIN PLAY AREA ──────────────── -->
+    <main class="play-area">
+
+      <!-- Room viewport (left / main) -->
+      <section class="room-viewport">
+
+        <!-- ── USE-MODE INDICATOR ──────────────────────────────────
+             Shown when the player has activated an item for use.
+             Tells them which item is armed and lets them cancel.
+        ────────────────────────────────────────────────────────── -->
+        <div class="use-mode-bar" id="use-mode-bar" style="display:none">
+          <span class="use-mode-icon" id="use-mode-icon">🔦</span>
+          <span class="use-mode-text">
+            Using: <strong id="use-mode-item-name">Item</strong>
+            — click any object in the room
+          </span>
+          <button class="btn btn-ghost use-mode-cancel" id="use-mode-cancel">✕ Cancel</button>
+        </div>
+
+        <button class="nav-arrow nav-left"  id="nav-left"  aria-label="Look left">&#8249;</button>
+        <button class="nav-arrow nav-right" id="nav-right" aria-label="Look right">&#8250;</button>
+
+        <div class="room-scene" id="room-scene">
+          <div class="room-wall" id="room-wall">
+            <div class="wall-texture"></div>
+            <!-- Interactive objects are injected here by renderRoom() -->
+            <div class="room-floor"></div>
+          </div>
+          <!-- ★ Phase 8 — atmosphere overlays (outside room-wall so they survive rerenders) -->
+          <div class="room-mist"     aria-hidden="true"></div>
+          <div class="room-flicker" id="room-flicker" aria-hidden="true"></div>
+        </div>
+        <!-- Scanline CRT overlay -->
+        <div class="room-scanlines" aria-hidden="true"></div>
+
+        <div class="view-label" id="view-label">North Wall</div>
+        <div class="room-fade"  id="room-fade"></div>
+      </section>
+
+      <!-- Side panel (right) -->
+      <aside class="side-panel">
+
+        <!-- Inventory
+             Phase 5: clicking an item opens the Item Detail modal.
+             Slots show icon + quantity. Selected slot is highlighted. -->
+        <div class="panel-section">
+          <h3 class="panel-heading">
+            Inventory
+            <span id="inv-count" class="panel-count">0 / 8</span>
+          </h3>
+          <!-- Phase 5: "Use Mode" tip appears when an item is selected -->
+          <p class="inv-use-tip" id="inv-use-tip" style="display:none">
+            🎯 Click an object in the room to use it.
+          </p>
+          <div class="inventory-grid" id="inventory-grid"></div>
+        </div>
+
+        <!-- Puzzle progress list -->
+        <div class="panel-section">
+          <h3 class="panel-heading">
+            Puzzles
+            <span id="puzzle-count" class="panel-count">0 / 4</span>
+          </h3>
+          <div class="puzzle-progress-list" id="puzzle-progress-list"></div>
+        </div>
+
+        <!-- Event log -->
+        <div class="panel-section panel-log-wrap">
+          <h3 class="panel-heading">Log</h3>
+          <div class="event-log" id="event-log"></div>
+        </div>
+
+        <!-- Examine panel -->
+        <div class="examine-box" id="examine-box">
+          <button class="examine-close" id="examine-close">✕</button>
+          <div class="examine-type-tag" id="examine-type-tag">Object</div>
+          <h4 class="examine-title"     id="examine-title">—</h4>
+          <p  class="examine-desc"      id="examine-desc">—</p>
+          <div class="examine-actions"  id="examine-actions"></div>
+        </div>
+
+      </aside>
+    </main>
+
+    <!-- ── ROOM NAVIGATION BAR ─────────────────────────────────
+         Bottom strip with one button per room.
+         Built dynamically by renderRoomNavBar() in JS.
+    ────────────────────────────────────────────────────────── -->
+    <nav class="room-nav-bar" id="room-nav-bar" aria-label="Room Navigation">
+      <!-- Populated by JS -->
+    </nav>
+
+  </div><!-- /screen-game -->
+
+
+  <!-- ══════════════════════════════════════════════════════════
+       OVERLAYS  (all hidden by default, shown by openOverlay())
+  ══════════════════════════════════════════════════════════════ -->
+
+  <!-- ── ROOM MAP ─────────────────────────────────────────────
+       Full room map with progress bar and five room cards.
+       Cards are built dynamically by renderRoomMap() in JS.
+  ────────────────────────────────────────────────────────── -->
+  <div id="overlay-map" class="overlay" style="display:none">
+    <div class="modal modal-map">
+      <button class="modal-close" data-close="overlay-map">✕</button>
+      <h2 class="modal-title">🗺️ Room Map</h2>
+      <div class="map-prog-wrap">
+        <div class="map-prog-track">
+          <div class="map-prog-fill" id="map-prog-fill"></div>
+        </div>
+        <p class="map-prog-label" id="map-prog-label">0 of 5 rooms cleared</p>
+      </div>
+      <div class="map-room-grid" id="map-room-grid"></div>
+      <div class="map-legend">
+        <span><span class="legend-dot unlocked"></span> Unlocked</span>
+        <span><span class="legend-dot current"></span> Current</span>
+        <span><span class="legend-dot completed"></span> Cleared</span>
+        <span><span class="legend-dot locked"></span> Locked</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ITEM DETAIL MODAL  (Phase 5) ──────────────────────────
+       Opens when the player clicks an inventory slot.
+       Shows: icon, name, category badge, description, usage hint.
+       Buttons: Use (activates use-mode), Combine (shows combine grid),
+       close (✕).
+       The combine grid shows all other held items; clicking one
+       attempts a combination via CombineManager.
+  ────────────────────────────────────────────────────────── -->
+  <div id="overlay-item-detail" class="overlay" style="display:none">
+    <div class="modal modal-item-detail">
+      <button class="modal-close" data-close="overlay-item-detail">✕</button>
+
+      <!-- Header: big icon + name + category tag -->
+      <div class="item-detail-header">
+        <div class="item-detail-icon-wrap">
+          <span class="item-detail-icon" id="item-detail-icon">📦</span>
+        </div>
+        <div class="item-detail-meta">
+          <span class="item-category-badge" id="item-category-badge">Item</span>
+          <h2 class="item-detail-name" id="item-detail-name">Item Name</h2>
+        </div>
+      </div>
+
+      <!-- Body: description and contextual hints -->
+      <div class="item-detail-body">
+        <p class="item-detail-desc" id="item-detail-desc">Description.</p>
+
+        <!-- Usage hint (how this item can be applied) -->
+        <div class="item-detail-hint" id="item-detail-hint" style="display:none">
+          <span class="idhint-icon">💡</span>
+          <span id="item-detail-hint-text"></span>
+        </div>
+
+        <!-- Combination hint (what it can be combined with) -->
+        <div class="item-combine-hint" id="item-combine-hint" style="display:none">
+          <span class="idhint-icon">🔗</span>
+          <span id="item-combine-hint-text"></span>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="item-detail-actions">
+        <button class="btn btn-primary"  id="item-use-btn">🎯 Use</button>
+        <button class="btn btn-accent"   id="item-combine-btn" style="display:none">🔗 Combine</button>
+      </div>
+
+      <!-- Combine grid (hidden until Combine is clicked)
+           Shows all inventory items except the focused one.
+           Click another item to attempt a combination. -->
+      <div class="combine-section" id="combine-section" style="display:none">
+        <p class="combine-label">Select another item to combine with:</p>
+        <div class="combine-grid" id="combine-grid"></div>
+        <p class="combine-feedback" id="combine-feedback"></p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── COMBINATION SUCCESS OVERLAY ───────────────────────────
+       Shown when two items are successfully combined.
+       Animates ingredient → result.
+  ────────────────────────────────────────────────────────── -->
+  <div id="overlay-combine" class="overlay" style="display:none">
+    <div class="modal modal-combine">
+      <div class="combine-anim">
+        <span class="combine-ing-a" id="combine-ing-a">📄</span>
+        <span class="combine-plus">+</span>
+        <span class="combine-ing-b" id="combine-ing-b">📋</span>
+        <span class="combine-arrow">→</span>
+        <span class="combine-result-icon" id="combine-result-icon">📜</span>
+      </div>
+      <h2 class="modal-title" id="combine-result-title">Items Combined!</h2>
+      <p  class="modal-body"  id="combine-result-body">Something new was created.</p>
+      <button class="btn btn-primary" id="combine-ok">✓ Take It</button>
+    </div>
+  </div>
+
+  <!-- ── MASTER PUZZLE MODAL ──────────────────────────────────
+       Single adaptive modal with five swappable inner panels.
+  ────────────────────────────────────────────────────────── -->
+  <div id="overlay-puzzle" class="overlay" style="display:none">
+    <div class="modal modal-puzzle" id="puzzle-modal">
+      <button class="modal-close" id="puzzle-modal-close">✕</button>
+
+      <div class="puzzle-header">
+        <span class="puzzle-tag-label" id="puzzle-tag-label">PUZZLE 1 OF 4</span>
+        <h2 class="modal-title"        id="puzzle-modal-title">Puzzle</h2>
+        <p  class="puzzle-modal-desc"  id="puzzle-modal-desc"></p>
+      </div>
+
+      <!-- Panel A: Hidden Key (use item on locked object) -->
+      <div class="puzzle-panel" id="panel-hidden-key" style="display:none">
+        <div class="hidden-key-scene">
+          <div class="hk-visual" id="hk-visual">🗄️</div>
+          <p class="hk-state"   id="hk-state">Inspect the object closely.</p>
+        </div>
+        <button class="btn btn-primary puzzle-action-btn" id="hk-use-btn">🔑 Use Key</button>
+        <p class="hk-warning" id="hk-warning"></p>
+      </div>
+
+      <!-- Panel B: Number Lock -->
+      <div class="puzzle-panel" id="panel-numlock" style="display:none">
+        <div class="numlock-display" id="numlock-display">_ _ _ _</div>
+        <div class="numlock-keypad">
+          <button class="pk-btn" data-digit="1">1</button>
+          <button class="pk-btn" data-digit="2">2</button>
+          <button class="pk-btn" data-digit="3">3</button>
+          <button class="pk-btn" data-digit="4">4</button>
+          <button class="pk-btn" data-digit="5">5</button>
+          <button class="pk-btn" data-digit="6">6</button>
+          <button class="pk-btn" data-digit="7">7</button>
+          <button class="pk-btn" data-digit="8">8</button>
+          <button class="pk-btn" data-digit="9">9</button>
+          <button class="pk-btn pk-clear" id="pk-clear">C</button>
+          <button class="pk-btn" data-digit="0">0</button>
+          <button class="pk-btn pk-enter" id="pk-enter">↵</button>
+        </div>
+      </div>
+
+      <!-- Panel C: Riddle -->
+      <div class="puzzle-panel" id="panel-riddle" style="display:none">
+        <div class="riddle-scroll"><p id="riddle-question">…</p></div>
+        <div class="riddle-answer-row">
+          <input type="text" id="riddle-input" class="riddle-input"
+                 placeholder="Your answer…" autocomplete="off" spellcheck="false"/>
+          <button class="btn btn-primary" id="riddle-submit">Submit</button>
+        </div>
+      </div>
+
+      <!-- Panel D: Symbol Match -->
+      <div class="puzzle-panel" id="panel-symbols" style="display:none">
+        <p class="symbols-instruct">
+          Press the symbols in the correct order.<br>
+          <span class="symbols-sub">A wrong press resets the sequence.</span>
+        </p>
+        <div class="symbol-progress-row" id="symbol-progress"></div>
+        <div class="symbol-btn-grid"     id="symbol-grid"></div>
+      </div>
+
+      <!-- Panel E: Final Escape -->
+      <div class="puzzle-panel" id="panel-final" style="display:none">
+        <p class="final-instruct">All conditions must be met before the door will open.</p>
+        <div class="final-checklist"  id="final-checklist"></div>
+        <button class="btn btn-primary final-escape-btn" id="final-escape-btn" disabled>
+          🚪 ESCAPE NOW
+        </button>
+      </div>
+
+      <p class="puzzle-feedback" id="puzzle-feedback"></p>
+    </div>
+  </div>
+
+  <!-- ── PUZZLE SOLVED ─────────────────────────────────────── -->
+  <div id="overlay-solved" class="overlay" style="display:none">
+    <div class="modal modal-solved">
+      <div class="solved-burst" id="solved-burst">✅</div>
+      <h2 class="modal-title solved-title" id="solved-title">Puzzle Solved!</h2>
+      <p  class="modal-body"              id="solved-body">…</p>
+      <div class="solved-unlock" id="solved-unlock" style="display:none">
+        <span class="unlock-badge" id="unlock-badge">🔓 New Room Unlocked!</span>
+      </div>
+      <button class="btn btn-primary" id="solved-continue">Continue</button>
+    </div>
+  </div>
+
+  <!-- ── ROOM LOCKED WARNING ───────────────────────────────── -->
+  <div id="overlay-room-locked" class="overlay" style="display:none">
+    <div class="modal modal-room-locked">
+      <button class="modal-close" data-close="overlay-room-locked">✕</button>
+      <div class="room-locked-icon">🔒</div>
+      <h2 class="modal-title" id="room-locked-title">Room Locked</h2>
+      <p  class="modal-body"  id="room-locked-msg">Complete the current puzzle to unlock this area.</p>
+      <div class="room-locked-hint" id="room-locked-hint"></div>
+    </div>
+  </div>
+
+  <!-- ── PREREQUISITES NOT MET ─────────────────────────────── -->
+  <div id="overlay-prereq" class="overlay" style="display:none">
+    <div class="modal modal-prereq">
+      <button class="modal-close" data-close="overlay-prereq">✕</button>
+      <div class="prereq-icon">⚠️</div>
+      <h2 class="modal-title">Not Yet</h2>
+      <p class="modal-body" id="prereq-msg">You're missing something important.</p>
+    </div>
+  </div>
+
+  <!-- ── CLUE JOURNAL ──────────────────────────────────────── -->
+  <div id="overlay-journal" class="overlay" style="display:none">
+    <div class="modal modal-journal">
+      <button class="modal-close" data-close="overlay-journal">✕</button>
+      <h2 class="modal-title">📖 Clue Journal</h2>
+      <p class="journal-empty" id="journal-empty">No clues found yet. Explore carefully.</p>
+      <div class="journal-list" id="journal-list"></div>
+    </div>
+  </div>
+
+  <!-- ── ITEM COLLECT ──────────────────────────────────────── -->
+  <div id="overlay-item" class="overlay" style="display:none">
+    <div class="modal modal-item">
+      <div class="item-collect-icon" id="item-collect-icon">📦</div>
+      <h2 class="modal-title"        id="item-collect-name">Item Found</h2>
+      <p  class="modal-body"         id="item-collect-desc">You picked up an item.</p>
+      <button class="btn btn-primary" id="item-collect-ok">Add to Inventory</button>
+    </div>
+  </div>
+
+  <!-- ── CLUE REVEAL ──────────────────────────────────────── -->
+  <div id="overlay-clue" class="overlay" style="display:none">
+    <div class="modal modal-note">
+      <button class="modal-close" data-close="overlay-clue">✕</button>
+      <div class="clue-header">
+        <span class="clue-tag">🔍 CLUE DISCOVERED</span>
+        <h3 class="clue-modal-title" id="clue-modal-title">Clue</h3>
+      </div>
+      <div class="note-paper"><p id="clue-modal-text">…</p></div>
+    </div>
+  </div>
+
+  <!-- ── HINT SYSTEM MODAL (★ Phase 7) ────────────────────────
+       Progressive 3-level hint system, one tier per puzzle.
+       Level 1 = Small Hint   (−25 pts)
+       Level 2 = Medium Hint  (−50 pts)
+       Level 3 = Full Solution (−100 pts)
+       Hints are unlimited but reduce the final score.
+  ────────────────────────────────────────────────────────── -->
+  <div id="overlay-hint" class="overlay" style="display:none">
+    <div class="modal modal-hint">
+      <button class="modal-close" id="hint-modal-close">✕</button>
+      <h2 class="modal-title">💡 Hint System</h2>
+
+      <!-- Running penalty summary -->
+      <div class="hint-penalty-bar">
+        <span class="hint-pb-label">Penalty so far:</span>
+        <strong class="hint-pb-val" id="hint-total-penalty-display">−0 pts</strong>
+        <span class="hint-pb-sep">·</span>
+        <span class="hint-pb-used" id="hint-total-used-display">0 hints used</span>
+      </div>
+
+      <!-- Puzzle selector tabs (one per puzzle, built by JS) -->
+      <div class="hint-tabs" id="hint-tabs"></div>
+
+      <!-- Active puzzle area -->
+      <div class="hint-body" id="hint-body">
+
+        <!-- Puzzle name + solved status -->
+        <div class="hint-puzzle-row">
+          <span class="hint-puzzle-name" id="hint-puzzle-name">—</span>
+          <span class="hint-puzzle-solved-badge" id="hint-puzzle-solved-badge" style="display:none">✅ Solved</span>
+        </div>
+        <p class="hint-puzzle-status" id="hint-puzzle-status">0 of 3 hints shown</p>
+
+        <!-- Previously revealed hint cards (stack) -->
+        <div class="hint-cards" id="hint-cards"></div>
+
+        <!-- Next hint reveal action -->
+        <div class="hint-reveal-wrap" id="hint-reveal-wrap">
+          <div class="hint-next-info">
+            <span class="hint-next-lvl-badge" id="hint-next-lvl-badge">Level 1</span>
+            <span class="hint-next-label" id="hint-next-label">Small Hint</span>
+            <span class="hint-next-penalty" id="hint-next-penalty">−25 pts</span>
+          </div>
+          <p class="hint-penalty-warn">⚠️ This hint will reduce your final score.</p>
+          <button class="btn btn-primary hint-reveal-btn" id="hint-reveal-btn">
+            🔍 Reveal Hint
+          </button>
+        </div>
+
+        <!-- Shown when all 3 hints for this puzzle are revealed -->
+        <p class="hint-all-done" id="hint-all-done" style="display:none">
+          ✅ All hints for this puzzle have been revealed.
+        </p>
+
+      </div><!-- /hint-body -->
+    </div>
+  </div>
+
+  <!-- ── DOOR LOCKED ───────────────────────────────────────── -->
+  <div id="overlay-locked" class="overlay" style="display:none">
+    <div class="modal modal-locked">
+      <button class="modal-close" data-close="overlay-locked">✕</button>
+      <div class="locked-icon">🔒</div>
+      <h2 class="modal-title" id="locked-title">Locked</h2>
+      <p  class="modal-body"  id="locked-msg">This door is locked.</p>
+    </div>
+  </div>
+
+  <!-- ── MENU ─────────────────────────────────────────────── -->
+  <div id="overlay-menu" class="overlay" style="display:none">
+    <div class="modal">
+      <h2 class="modal-title">Paused</h2>
+      <!-- ★ Phase 11 — last-saved timestamp shown here -->
+      <p class="menu-save-ts" id="menu-save-ts"></p>
+      <div class="menu-actions">
+        <button class="btn btn-primary" id="menu-resume">▶ Resume</button>
+        <button class="btn btn-ghost"   id="menu-save">💾 Save Game</button>
+        <button class="btn btn-ghost"   id="menu-map">🗺 Room Map</button>
+        <button class="btn btn-ghost"   id="menu-journal">📖 Clue Journal</button>
+        <hr class="menu-divider">
+        <button class="btn btn-ghost"   id="menu-restart">🔄 Restart Game</button>
+        <button class="btn btn-ghost btn-danger-soft" id="menu-delete">🗑 Delete Save</button>
+        <button class="btn btn-ghost"   id="menu-title">← Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ★ Phase 11 — Load Save modal with metadata preview -->
+  <div id="overlay-load-save" class="overlay" style="display:none">
+    <div class="modal modal-load-save">
+      <button class="modal-close" id="load-save-close">✕</button>
+      <h2 class="modal-title">💾 Load Saved Game</h2>
+      <div class="load-save-card" id="load-save-card">
+        <!-- populated by SaveManager.renderLoadCard() -->
+      </div>
+      <div class="load-save-actions">
+        <button class="btn btn-primary" id="load-save-confirm">Load &amp; Continue</button>
+        <button class="btn btn-ghost btn-danger-soft" id="load-save-delete">🗑 Delete Save</button>
+        <button class="btn btn-ghost"   id="load-save-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ★ Phase 11 — New Game confirmation (overwrite warning) -->
+  <div id="overlay-new-game-confirm" class="overlay" style="display:none">
+    <div class="modal modal-confirm">
+      <h2 class="modal-title">⚠️ Start New Game?</h2>
+      <p class="modal-body confirm-body">You have a saved game in progress. Starting a new game will <strong>permanently overwrite</strong> your save.</p>
+      <div class="confirm-actions">
+        <button class="btn btn-danger"  id="new-game-confirm-yes">Start New Game</button>
+        <button class="btn btn-ghost"   id="new-game-confirm-no">Keep My Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ★ Phase 11 — Restart confirmation -->
+  <div id="overlay-restart-confirm" class="overlay" style="display:none">
+    <div class="modal modal-confirm">
+      <h2 class="modal-title">🔄 Restart Game?</h2>
+      <p class="modal-body confirm-body">Your current progress will be lost and the game will restart from the beginning. Your achievements and high scores are kept.</p>
+      <div class="confirm-actions">
+        <button class="btn btn-danger" id="restart-confirm-yes">Restart</button>
+        <button class="btn btn-ghost"  id="restart-confirm-no">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ★ Phase 11 — Delete save confirmation -->
+  <div id="overlay-delete-confirm" class="overlay" style="display:none">
+    <div class="modal modal-confirm">
+      <h2 class="modal-title">🗑 Delete Save Data?</h2>
+      <p class="modal-body confirm-body">This will delete your saved game. <strong>This cannot be undone.</strong> Your achievements and high scores are preserved.</p>
+      <div class="confirm-actions">
+        <button class="btn btn-danger" id="delete-confirm-yes">Delete Save</button>
+        <button class="btn btn-ghost"  id="delete-confirm-no">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TIMER WARNING ─────────────────────────────────────────
+       Shown at 10-minute and 5-minute milestones.
+       Customised by JS (icon, title, body, button colour).
+  ────────────────────────────────────────────────────────── -->
+  <div id="overlay-timer-warning" class="overlay" style="display:none">
+    <div class="modal modal-timer-warning" id="timer-warning-modal">
+      <div class="tw-icon-wrap">
+        <span class="tw-icon" id="tw-icon">⏰</span>
+      </div>
+      <h2 class="modal-title tw-title" id="tw-title">10 Minutes Remaining!</h2>
+      <p  class="modal-body tw-body"  id="tw-body">You have 10 minutes left. Keep moving!</p>
+      <button class="btn tw-btn" id="tw-ok">Keep Going</button>
+    </div>
+  </div>
+
+  <!-- ── ENDING ────────────────────────────────────────────── -->
+  <!-- ── ENDING ────────────────────────────────────────────── -->
+  <!-- ★ Phase 10: data-ending attribute drives CSS theming per ending type -->
+  <div id="overlay-ending" class="overlay" style="display:none">
+    <div class="modal modal-ending" id="modal-ending" data-ending="escape">
+
+      <!-- ★ Phase 10 — Badge strip (icon + type label) -->
+      <div class="ending-badge-strip" id="ending-badge-strip">
+        <span class="ending-badge-icon" id="ending-badge-icon">🚪</span>
+        <span class="ending-badge-label" id="ending-badge-label">ESCAPED</span>
+      </div>
+
+      <h2 class="modal-title ending-title" id="ending-title">Escaped!</h2>
+      <p  class="ending-tagline" id="ending-tagline"></p>
+      <div class="ending-body-scroll">
+        <p class="modal-body" id="ending-body">…</p>
+      </div>
+
+      <!-- ★ Phase 10 — Special effect layer (stars, glitch, etc.) -->
+      <div class="ending-fx" id="ending-fx" aria-hidden="true"></div>
+
+      <!-- Final score display -->
+      <div class="score-display" id="score-display">
+        <div class="score-label">FINAL SCORE</div>
+        <div class="score-value" id="score-value">0</div>
+        <div class="score-breakdown" id="score-breakdown"></div>
+      </div>
+
+      <!-- New achievements unlocked this run -->
+      <div class="ending-new-ach" id="ending-new-ach" style="display:none">
+        <div class="ena-label">🎉 Achievements Unlocked</div>
+        <div class="ena-cards" id="ena-cards"></div>
+      </div>
+
+      <details class="ending-stats-wrap">
+        <summary class="ending-stats-toggle">📊 Run Summary</summary>
+        <div class="ending-stats" id="ending-stats"></div>
+      </details>
+
+      <div class="ending-actions">
+        <button class="btn btn-primary" id="ending-replay">Play Again</button>
+        <button class="btn btn-ghost"   id="btn-ending-achievements">🏆 Achievements</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ★ Phase 9 — Achievements screen overlay -->
+  <div id="overlay-achievements" class="overlay" style="display:none">
+    <div class="modal modal-achievements">
+      <button class="modal-close" id="ach-modal-close">✕</button>
+      <h2 class="modal-title">🏆 Achievements &amp; High Scores</h2>
+
+      <!-- High score table -->
+      <div class="ach-section">
+        <h3 class="ach-section-title">🥇 High Scores</h3>
+        <div id="ach-highscores" class="ach-highscores">
+          <p class="ach-empty">No scores yet — complete the game to set a record!</p>
+        </div>
+      </div>
+
+      <!-- Achievement cards -->
+      <div class="ach-section">
+        <div class="ach-section-header">
+          <h3 class="ach-section-title">Achievements</h3>
+          <span class="ach-progress-badge" id="ach-count-label">0 / 5</span>
+        </div>
+        <div id="ach-grid" class="ach-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ★ Phase 9 — Achievement unlock notification stack (top-right, fixed) -->
+  <div id="ach-notif-container" class="ach-notif-container" aria-live="polite"></div>
+
+  <!-- ── TOAST ─────────────────────────────────────────────── -->
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <!-- ★ Phase 8 — VFX overlays (fixed, pointer-events:none) -->
+  <div id="particle-container" class="particle-container" aria-hidden="true"></div>
+  <div id="screen-flash"       class="screen-flash"       aria-hidden="true"></div>
+
+  <script src="script.js?v=4"></script>
+</body>
+</html>
